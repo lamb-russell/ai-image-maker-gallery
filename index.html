@@ -1,0 +1,338 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Picture Maker</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+    background: linear-gradient(135deg, #fef9c3 0%, #fce7f3 50%, #ddd6fe 100%);
+    min-height: 100vh;
+    color: #1f2937;
+  }
+  header {
+    text-align: center;
+    padding: 2rem 1rem 0.25rem;
+  }
+  h1 {
+    font-size: clamp(2rem, 5vw, 3.5rem);
+    margin: 0;
+    color: #6d28d9;
+    letter-spacing: -0.02em;
+  }
+  .tagline {
+    color: #7c3aed;
+    margin: 0.25rem 0 0;
+    font-size: 1.1rem;
+  }
+  main {
+    max-width: 1100px;
+    margin: 0 auto;
+    padding: 1.5rem;
+  }
+  form {
+    background: white;
+    border-radius: 1.25rem;
+    padding: 1.5rem;
+    box-shadow: 0 8px 24px rgba(109, 40, 217, 0.12);
+  }
+  textarea {
+    width: 100%;
+    min-height: 5.5rem;
+    font-size: 1.25rem;
+    padding: 1rem;
+    border: 3px solid #e9d5ff;
+    border-radius: 0.75rem;
+    resize: vertical;
+    font-family: inherit;
+    background: #fafaff;
+  }
+  textarea:focus { outline: none; border-color: #a855f7; background: white; }
+  .examples {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin: 0.9rem 0 1rem;
+  }
+  .examples button {
+    background: #f3e8ff;
+    border: 2px solid #e9d5ff;
+    border-radius: 999px;
+    padding: 0.45rem 0.95rem;
+    font-size: 1rem;
+    cursor: pointer;
+    color: #6d28d9;
+    font-family: inherit;
+  }
+  .examples button:hover { background: #e9d5ff; }
+  #go {
+    width: 100%;
+    font-size: 1.5rem;
+    padding: 1rem;
+    border: none;
+    border-radius: 0.75rem;
+    background: linear-gradient(135deg, #a855f7, #ec4899);
+    color: white;
+    cursor: pointer;
+    font-weight: 700;
+    box-shadow: 0 4px 12px rgba(168, 85, 247, 0.35);
+    transition: transform 0.1s;
+    font-family: inherit;
+  }
+  #go:hover:not(:disabled) { transform: translateY(-2px); }
+  #go:disabled { opacity: 0.6; cursor: not-allowed; }
+  #status {
+    margin: 1rem 0;
+    text-align: center;
+    font-size: 1.1rem;
+    min-height: 1.5rem;
+    color: #6d28d9;
+  }
+  #status.busy::after {
+    content: "";
+    display: inline-block;
+    width: 1rem; height: 1rem;
+    border: 3px solid #ddd6fe;
+    border-top-color: #6d28d9;
+    border-radius: 50%;
+    margin-left: 0.5rem;
+    vertical-align: middle;
+    animation: spin 0.8s linear infinite;
+  }
+  #status.error { color: #b91c1c; }
+  #status.done { color: #047857; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  h2 {
+    color: #6d28d9;
+    margin: 0.5rem 0 1rem;
+    font-size: 1.4rem;
+  }
+  #gallery {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+    gap: 1rem;
+  }
+  .card {
+    background: white;
+    border-radius: 1rem;
+    overflow: hidden;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.08);
+    transition: transform 0.15s;
+    display: flex;
+    flex-direction: column;
+  }
+  .card:hover { transform: translateY(-4px); }
+  .card a { display: block; }
+  .card img {
+    width: 100%;
+    aspect-ratio: 1;
+    object-fit: cover;
+    display: block;
+    background: #f3f4f6;
+  }
+  .card .prompt {
+    padding: 0.75rem 1rem 1rem;
+    font-size: 0.95rem;
+    color: #4b5563;
+    line-height: 1.35;
+  }
+  .empty {
+    grid-column: 1 / -1;
+    text-align: center;
+    color: #6b7280;
+    padding: 3rem 1rem;
+    font-size: 1.1rem;
+    background: rgba(255,255,255,0.5);
+    border-radius: 1rem;
+  }
+  #modal {
+    position: fixed;
+    inset: 0;
+    background: rgba(17, 24, 39, 0.85);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 2rem;
+    z-index: 100;
+    animation: fade 0.15s ease-out;
+  }
+  #modal.open { display: flex; }
+  @keyframes fade { from { opacity: 0; } to { opacity: 1; } }
+  .modal-inner {
+    max-width: min(95vw, 1200px);
+    max-height: 95vh;
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    align-items: center;
+  }
+  .modal-inner img {
+    max-width: 100%;
+    max-height: 80vh;
+    object-fit: contain;
+    border-radius: 0.75rem;
+    box-shadow: 0 12px 40px rgba(0,0,0,0.5);
+    background: #111;
+  }
+  .modal-inner .prompt {
+    color: white;
+    text-align: center;
+    font-size: 1.1rem;
+    line-height: 1.4;
+    max-width: 80ch;
+    text-shadow: 0 1px 2px rgba(0,0,0,0.5);
+  }
+  #modal-close {
+    position: absolute;
+    top: 1rem;
+    right: 1rem;
+    width: 3rem;
+    height: 3rem;
+    border-radius: 50%;
+    border: none;
+    background: white;
+    color: #6d28d9;
+    font-size: 1.75rem;
+    font-weight: 700;
+    cursor: pointer;
+    line-height: 1;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+    font-family: inherit;
+  }
+  #modal-close:hover { background: #f3e8ff; }
+  .card a { cursor: zoom-in; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Picture Maker</h1>
+  <p class="tagline">Type something and we'll draw it for you.</p>
+</header>
+<main>
+  <form id="gen">
+    <textarea name="prompt" placeholder="Describe a picture... like 'a friendly purple dragon flying over a sandcastle'" required maxlength="500"></textarea>
+    <div class="examples">
+      <button type="button" data-ex="a friendly purple dragon flying over a sandcastle">dragon</button>
+      <button type="button" data-ex="a robot eating spaghetti at a fancy restaurant">robot</button>
+      <button type="button" data-ex="a cute kitten astronaut on the moon">kitten</button>
+      <button type="button" data-ex="a magical forest with glowing mushrooms at night">forest</button>
+      <button type="button" data-ex="a giant friendly octopus baking cookies in a kitchen">octopus</button>
+      <button type="button" data-ex="a wizard's library full of floating books and candles">library</button>
+    </div>
+    <button id="go" type="submit">Make my picture</button>
+  </form>
+  <div id="status"></div>
+  <h2>Gallery</h2>
+  <section id="gallery"></section>
+</main>
+<div id="modal" role="dialog" aria-modal="true" aria-label="Picture viewer">
+  <button id="modal-close" type="button" aria-label="Close">&times;</button>
+  <div class="modal-inner">
+    <img id="modal-img" alt="">
+    <div class="prompt" id="modal-prompt"></div>
+  </div>
+</div>
+<script>
+const $ = (q) => document.querySelector(q);
+const form = $("#gen");
+const ta = form.querySelector("textarea");
+const go = $("#go");
+const statusEl = $("#status");
+const gallery = $("#gallery");
+const modal = $("#modal");
+const modalImg = $("#modal-img");
+const modalPrompt = $("#modal-prompt");
+
+document.querySelectorAll(".examples button").forEach(b => {
+  b.addEventListener("click", () => { ta.value = b.dataset.ex; ta.focus(); });
+});
+
+function openModal(src, prompt) {
+  modalImg.src = src;
+  modalImg.alt = prompt;
+  modalPrompt.textContent = prompt;
+  modal.classList.add("open");
+  document.body.style.overflow = "hidden";
+}
+function closeModal() {
+  modal.classList.remove("open");
+  modalImg.src = "";
+  document.body.style.overflow = "";
+}
+modal.addEventListener("click", (e) => { if (e.target === modal) closeModal(); });
+$("#modal-close").addEventListener("click", closeModal);
+document.addEventListener("keydown", (e) => { if (e.key === "Escape" && modal.classList.contains("open")) closeModal(); });
+
+gallery.addEventListener("click", (e) => {
+  const trigger = e.target.closest(".card a");
+  if (!trigger) return;
+  e.preventDefault();
+  openModal(trigger.dataset.src, trigger.dataset.prompt);
+});
+
+function escapeHtml(s) {
+  return s.replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+}
+
+async function refreshGallery() {
+  const r = await fetch("/api/gallery", { cache: "no-store" });
+  const { items } = await r.json();
+  if (!items.length) {
+    gallery.innerHTML = '<div class="empty">No pictures yet. Type something above and press the button!</div>';
+    return;
+  }
+  gallery.innerHTML = items.map(it => {
+    const src = "/gallery/" + encodeURIComponent(it.filename);
+    const promptAttr = escapeHtml(it.prompt || "");
+    return `<figure class="card">
+      <a href="${src}" data-src="${src}" data-prompt="${promptAttr}"><img src="${src}" alt="${promptAttr}" loading="lazy"></a>
+      <figcaption class="prompt">${promptAttr}</figcaption>
+    </figure>`;
+  }).join("");
+}
+
+async function pollJob(id) {
+  while (true) {
+    await new Promise(r => setTimeout(r, 1500));
+    const r = await fetch("/api/job/" + id, { cache: "no-store" });
+    const j = await r.json();
+    if (j.status === "done") return j;
+    if (j.status === "error") throw new Error(j.error || "generation failed");
+  }
+}
+
+form.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const prompt = ta.value.trim();
+  if (!prompt) return;
+  go.disabled = true;
+  statusEl.className = "busy";
+  statusEl.textContent = "Painting your picture (this can take a minute)";
+  try {
+    const r = await fetch("/api/generate", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ prompt })
+    });
+    const j = await r.json();
+    if (!r.ok) throw new Error(j.error || "request failed");
+    await pollJob(j.job_id);
+    statusEl.className = "done";
+    statusEl.textContent = "Done!";
+    ta.value = "";
+    await refreshGallery();
+  } catch (err) {
+    statusEl.className = "error";
+    statusEl.textContent = "Oops: " + err.message;
+  } finally {
+    go.disabled = false;
+  }
+});
+
+refreshGallery();
+</script>
+</body>
+</html>
